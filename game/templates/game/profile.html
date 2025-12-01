@@ -1,0 +1,513 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block title %}Профиль - GoodsExchange{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Левая колонка: информация профиля -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <!-- Заголовок профиля -->
+            <div class="card-body text-center p-4">
+                <!-- Аватар -->
+                <div class="profile-avatar mb-3">
+                    {% if user.profile.avatar %}
+                    <img src="{{ user.profile.avatar.url }}"
+                         class="rounded-circle border border-3 border-primary"
+                         width="120"
+                         height="120"
+                         style="object-fit: cover;"
+                         alt="{{ user.username }}">
+                    {% else %}
+                    <img src="{% static 'images/default-avatar.jpg' %}"
+                         class="rounded-circle border border-3 border-primary"
+                         width="120"
+                         height="120"
+                         style="object-fit: cover;"
+                         alt="{{ user.username }}">
+                    {% endif %}
+                    <div class="avatar-edit position-absolute bottom-0 end-0">
+                        <button class="btn btn-primary btn-sm rounded-circle"
+                                data-bs-toggle="modal"
+                                data-bs-target="#avatarModal">
+                            <i class="fas fa-camera"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Имя пользователя -->
+                <h2 class="h4 mb-1">{{ user.username }}</h2>
+                <p class="text-muted mb-3">
+                    <i class="fas fa-user-check text-success me-1"></i>
+                    Участник с {{ user.date_joined|date:"d.m.Y" }}
+                </p>
+
+                <!-- Статистика -->
+                <div class="row text-center mb-4">
+                    <div class="col-4">
+                        <div class="stat-number">{{ user_products_count }}</div>
+                        <div class="stat-label small text-muted">Товаров</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="stat-number">{{ user_reviews_count }}</div>
+                        <div class="stat-label small text-muted">Отзывов</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="stat-number">{{ user_exchanges_count }}</div>
+                        <div class="stat-label small text-muted">Обменов</div>
+                    </div>
+                </div>
+
+                <!-- Кнопки редактирования -->
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary" data-bs-toggle="modal"
+                            data-bs-target="#editProfileModal">
+                        <i class="fas fa-edit me-2"></i> Редактировать профиль
+                    </button>
+                    <a href="{% url 'my_products' %}" class="btn btn-primary">
+                        <i class="fas fa-box me-2"></i> Мои товары
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Контактная информация -->
+        <div class="card shadow-sm mt-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">
+                    <i class="fas fa-info-circle me-2"></i> Контактная информация
+                </h5>
+                <div class="contact-info">
+                    <div class="info-item d-flex mb-3">
+                        <div class="info-icon me-3 text-primary">
+                            <i class="fas fa-envelope"></i>
+                        </div>
+                        <div>
+                            <div class="info-label small text-muted">Email</div>
+                            <div class="info-value">{{ user.email }}</div>
+                        </div>
+                    </div>
+                    {% if user.profile.phone %}
+                    <div class="info-item d-flex mb-3">
+                        <div class="info-icon me-3 text-primary">
+                            <i class="fas fa-phone"></i>
+                        </div>
+                        <div>
+                            <div class="info-label small text-muted">Телефон</div>
+                            <div class="info-value">{{ user.profile.phone }}</div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if user.profile.city %}
+                    <div class="info-item d-flex">
+                        <div class="info-icon me-3 text-primary">
+                            <i class="fas fa-map-marker-alt"></i>
+                        </div>
+                        <div>
+                            <div class="info-label small text-muted">Город</div>
+                            <div class="info-value">{{ user.profile.city }}</div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Рейтинг пользователя -->
+        <div class="card shadow-sm mt-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">
+                    <i class="fas fa-star text-warning me-2"></i> Рейтинг пользователя
+                </h5>
+                <div class="text-center">
+                    <div class="display-5 fw-bold text-primary mb-2">4.8</div>
+                    <div class="stars mb-3">
+                        <i class="fas fa-star text-warning fa-lg"></i>
+                        <i class="fas fa-star text-warning fa-lg"></i>
+                        <i class="fas fa-star text-warning fa-lg"></i>
+                        <i class="fas fa-star text-warning fa-lg"></i>
+                        <i class="fas fa-star-half-alt text-warning fa-lg"></i>
+                    </div>
+                    <div class="text-muted small">
+                        На основе отзывов о ваших товарах
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Правая колонка: активность и товары -->
+    <div class="col-lg-8">
+        <!-- Последние действия -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">
+                    <i class="fas fa-history me-2"></i> Последние действия
+                </h5>
+                <div class="activity-timeline">
+                    {% comment %}
+                    {% for activity in activities %}
+                    <div class="activity-item d-flex mb-3">
+                        <div class="activity-icon me-3">
+                            {% if activity.type == 'add_product' %}
+                            <i class="fas fa-plus-circle text-success"></i>
+                            {% elif activity.type == 'review' %}
+                            <i class="fas fa-comment text-primary"></i>
+                            {% elif activity.type == 'exchange' %}
+                            <i class="fas fa-exchange-alt text-warning"></i>
+                            {% endif %}
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="activity-text">{{ activity.text }}</div>
+                            <div class="activity-time text-muted small">
+                                {{ activity.created_at|timesince }} назад
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-3 text-muted">
+                        <i class="fas fa-clock fa-2x mb-2"></i>
+                        <p>Активности пока нет</p>
+                    </div>
+                    {% endfor %}
+                    {% endcomment %}
+
+                    <!-- Пример активности -->
+                    <div class="activity-item d-flex mb-3">
+                        <div class="activity-icon me-3">
+                            <i class="fas fa-plus-circle text-success"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="activity-text">
+                                Добавили новый товар "Смартфон Samsung Galaxy S21"
+                            </div>
+                            <div class="activity-time text-muted small">
+                                2 дня назад
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="activity-item d-flex mb-3">
+                        <div class="activity-icon me-3">
+                            <i class="fas fa-exchange-alt text-warning"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="activity-text">
+                                Обменяли "Книга Python для начинающих" на "Наушники Sony"
+                            </div>
+                            <div class="activity-time text-muted small">
+                                5 дней назад
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="activity-item d-flex">
+                        <div class="activity-icon me-3">
+                            <i class="fas fa-comment text-primary"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="activity-text">
+                                Оставили отзыв на товар "Ноутбук HP Pavilion"
+                            </div>
+                            <div class="activity-time text-muted small">
+                                1 неделю назад
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Последние товары -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-box me-2"></i> Ваши товары
+                    </h5>
+                    <a href="{% url 'my_products' %}" class="btn btn-sm btn-outline-primary">
+                        Все товары <i class="fas fa-arrow-right ms-1"></i>
+                    </a>
+                </div>
+
+                {% if user_products %}
+                <div class="row g-3">
+                    {% for product in user_products|slice:":4" %}
+                    <div class="col-md-6">
+                        <div class="card product-card-sm h-100">
+                            <div class="row g-0 h-100">
+                                <div class="col-4">
+                                    {% if product.image %}
+                                    <img src="{{ product.image.url }}"
+                                         class="img-fluid rounded-start h-100"
+                                         style="object-fit: cover;"
+                                         alt="{{ product.name }}">
+                                    {% else %}
+                                    <img src="{% static 'images/default-product.jpg' %}"
+                                         class="img-fluid rounded-start h-100"
+                                         style="object-fit: cover;"
+                                         alt="Нет изображения">
+                                    {% endif %}
+                                </div>
+                                <div class="col-8">
+                                    <div class="card-body h-100 d-flex flex-column p-3">
+                                        <h6 class="card-title mb-1">{{ product.name|truncatechars:20 }}</h6>
+                                        <div class="card-text">
+                                            <div class="text-primary fw-medium mb-1">
+                                                {{ product.price }} ₽
+                                            </div>
+                                            <span class="badge
+                                                {% if product.status == 'available' %}bg-success
+                                                {% elif product.status == 'reserved' %}bg-warning
+                                                {% else %}bg-secondary{% endif %} badge-sm">
+                                                {{ product.get_status_display }}
+                                            </span>
+                                        </div>
+                                        <div class="mt-auto">
+                                            <a href="{% url 'product_detail' product.id %}"
+                                               class="btn btn-sm btn-outline-primary w-100">
+                                                Подробнее
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                    <h6>У вас пока нет товаров</h6>
+                    <p class="text-muted small mb-3">
+                        Добавьте свой первый товар для обмена
+                    </p>
+                    <a href="{% url 'add_product' %}" class="btn btn-primary">
+                        <i class="fas fa-plus me-1"></i> Добавить товар
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Статистика обменов -->
+        <div class="row g-3 mt-4">
+            <div class="col-md-6">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3 text-success">
+                                <i class="fas fa-check-circle fa-2x"></i>
+                            </div>
+                            <div>
+                                <div class="stat-number h4 mb-0">12</div>
+                                <div class="stat-label text-muted">Успешных обменов</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3 text-primary">
+                                <i class="fas fa-clock fa-2x"></i>
+                            </div>
+                            <div>
+                                <div class="stat-number h4 mb-0">3</div>
+                                <div class="stat-label text-muted">Текущих обменов</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно редактирования аватара -->
+<div class="modal fade" id="avatarModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Изменение аватара</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form method="post" enctype="multipart/form-data"
+                    action="{% url 'update_profile' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Выберите изображение:</label>
+                        <input type="file" class="form-control" name="avatar" accept="image/*">
+                        <div class="form-text">
+                            Рекомендуемый размер: 200x200px. Форматы: JPG, PNG, GIF.
+                        </div>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">Загрузить</button>
+                        {% if user.profile.avatar %}
+                        <button type="submit" class="btn btn-outline-danger"
+                                name="remove_avatar" value="true">
+                            Удалить аватар
+                        </button>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно редактирования профиля -->
+<div class="modal fade" id="editProfileModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Редактирование профиля</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form method="post" action="{% url 'update_profile' %}">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Имя пользователя</label>
+                                <input type="text" class="form-control"
+                                       name="username" value="{{ user.username }}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" class="form-control"
+                                       name="email" value="{{ user.email }}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Телефон</label>
+                                <input type="tel" class="form-control"
+                                       name="phone"
+                                       value="{% if user.profile.phone %}{{ user.profile.phone }}{% endif %}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Город</label>
+                                <input type="text" class="form-control"
+                                       name="city"
+                                       value="{% if user.profile.city %}{{ user.profile.city }}{% endif %}">
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="mb-3">
+                                <label class="form-label">О себе</label>
+                                <textarea class="form-control" name="bio" rows="3">
+                                    {% if user.profile.bio %}{{ user.profile.bio }}{% endif %}
+                                </textarea>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox"
+                                       name="email_notifications" id="emailNotifications" checked>
+                                <label class="form-check-label" for="emailNotifications">
+                                    Получать уведомления на email
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-secondary"
+                                data-bs-dismiss="modal">Отмена</button>
+                        <button type="submit" class="btn btn-primary">Сохранить изменения</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_css %}
+<style>
+.profile-avatar {
+    position: relative;
+    display: inline-block;
+}
+
+.avatar-edit {
+    transform: translate(25%, 25%);
+}
+
+.stat-number {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.stat-icon {
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.activity-timeline {
+    position: relative;
+}
+
+.activity-timeline::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: #e9ecef;
+}
+
+.activity-item {
+    position: relative;
+}
+
+.activity-item::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #3498db;
+    z-index: 1;
+}
+
+.activity-icon {
+    width: 30px;
+    text-align: center;
+    z-index: 2;
+    position: relative;
+}
+
+.product-card-sm {
+    transition: transform 0.2s;
+}
+
+.product-card-sm:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.badge-sm {
+    font-size: 0.7rem;
+    padding: 0.25rem 0.5rem;
+}
+</style>
+{% endblock %}
+{% endblock %}

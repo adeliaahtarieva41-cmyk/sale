@@ -1,0 +1,119 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block title %}Добавить отзыв - GoodsExchange{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="card-title text-center mb-4">
+                    <i class="fas fa-comment me-2"></i> Оставить отзыв
+                </h2>
+                
+                <!-- Информация о товаре -->
+                <div class="d-flex align-items-center gap-3 mb-4 p-3 bg-light rounded-3">
+                    {% if product.image %}
+                    <img src="{{ product.image.url }}" 
+                         class="rounded-3" 
+                         width="80" 
+                         height="80" 
+                         style="object-fit: cover;"
+                         alt="{{ product.name }}">
+                    {% else %}
+                    <img src="{% static 'images/default-product.jpg' %}" 
+                         class="rounded-3" 
+                         width="80" 
+                         height="80" 
+                         style="object-fit: cover;"
+                         alt="Нет изображения">
+                    {% endif %}
+                    <div>
+                        <h5 class="mb-1">{{ product.name }}</h5>
+                        <p class="text-muted mb-0">Артикул: {{ product.article }}</p>
+                    </div>
+                </div>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <!-- Рейтинг -->
+                    <div class="mb-4">
+                        <label class="form-label d-block mb-3">Ваша оценка *</label>
+                        <div class="rating-input d-flex justify-content-center">
+                            {% for i in "54321" %}
+                            <div class="me-2">
+                                <input type="radio" id="star{{ i }}" name="rating" value="{{ i }}" 
+                                       class="d-none" required>
+                                <label for="star{{ i }}" class="star-label" style="font-size: 2.5rem;">
+                                    <i class="far fa-star"></i>
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% if form.rating.errors %}
+                        <div class="text-danger small text-center mt-2">{{ form.rating.errors }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Текст отзыва -->
+                    <div class="mb-4">
+                        <label class="form-label">Текст отзыва *</label>
+                        {{ form.text }}
+                        {% if form.text.errors %}
+                        <div class="text-danger small">{{ form.text.errors }}</div>
+                        {% endif %}
+                        <div class="form-text">
+                            Поделитесь вашим опытом использования товара. Что понравилось, что нет?
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{% url 'product_reviews' product.id %}" class="btn btn-outline-secondary me-md-2">
+                            <i class="fas fa-times me-1"></i> Отмена
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane me-1"></i> Опубликовать отзыв
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_css %}
+<style>
+.rating-input {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: center;
+}
+
+.rating-input input:checked ~ label .fa-star,
+.rating-input label:hover .fa-star,
+.rating-input label:hover ~ label .fa-star {
+    content: '\f005';
+    font-weight: 900;
+}
+
+.star-label {
+    cursor: pointer;
+    color: #ddd;
+}
+
+.rating-input input:checked + label,
+.rating-input input:checked + label ~ label {
+    color: #ffc107;
+}
+
+.rating-input input:checked + label .fa-star::before,
+.rating-input label:hover .fa-star::before,
+.rating-input label:hover ~ label .fa-star::before {
+    content: '\f005';
+    font-weight: 900;
+}
+</style>
+{% endblock %}
+{% endblock %}

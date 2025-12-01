@@ -1,0 +1,309 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block title %}{{ product.name }} - GoodsExchange{% endblock %}
+
+{% block content %}
+<!-- Навигация -->
+<nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}">Главная</a></li>
+        <li class="breadcrumb-item"><a href="#">{{ product.category.name }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ product.name }}</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <!-- Левая колонка: изображения -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-3">
+                <div class="main-image mb-3">
+                    {% if product.image %}
+                    <img src="{{ product.image.url }}"
+                         class="img-fluid rounded-3"
+                         alt="{{ product.name }}"
+                         id="mainProductImage">
+                    {% else %}
+                    <img src="{% static 'images/default-product.jpg' %}"
+                         class="img-fluid rounded-3"
+                         alt="Нет изображения"
+                         id="mainProductImage">
+                    {% endif %}
+                </div>
+
+                <!-- Миниатюры (можно добавить при наличии нескольких изображений) -->
+                <div class="product-thumbnails d-flex gap-2">
+                    {% if product.image %}
+                    <div class="thumbnail active" data-image="{{ product.image.url }}">
+                        <img src="{{ product.image.url }}" class="img-thumbnail" style="width: 80px; height: 80px; object-fit: cover;">
+                    </div>
+                    {% endif %}
+                    <!-- Можно добавить дополнительные миниатюры -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Статистика просмотров (пример) -->
+        <div class="card shadow-sm mt-3">
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-4">
+                        <div class="stat-number">156</div>
+                        <div class="stat-label small text-muted">Просмотров</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="stat-number">{{ product.reviews.count }}</div>
+                        <div class="stat-label small text-muted">Отзывов</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="stat-number">3</div>
+                        <div class="stat-label small text-muted">Предложений</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Правая колонка: информация о товаре -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <!-- Заголовок и статус -->
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h1 class="h2 mb-1">{{ product.name }}</h1>
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="badge
+                                {% if product.status == 'available' %}bg-success
+                                {% elif product.status == 'reserved' %}bg-warning
+                                {% else %}bg-secondary{% endif %}">
+                                {{ product.get_status_display }}
+                            </span>
+                            <span class="text-muted">
+                                <i class="fas fa-hashtag"></i> {{ product.article }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle"
+                                type="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-ellipsis-v"></i>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <i class="far fa-heart me-2"></i> В избранное
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <i class="fas fa-flag me-2"></i> Пожаловаться
+                                </a>
+                            </li>
+                            {% if user == product.user %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item text-warning" href="#">
+                                    <i class="fas fa-edit me-2"></i> Редактировать
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item text-danger" href="#">
+                                    <i class="fas fa-trash me-2"></i> Удалить
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Цена -->
+                <div class="product-price mb-4">
+                    <div class="h3 text-primary">{{ product.price }} ₽</div>
+                    <small class="text-muted">Оценочная стоимость для обмена</small>
+                </div>
+
+                <!-- Рейтинг и отзывы -->
+                <div class="product-rating-section mb-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rating-display">
+                            {% with rating=product.get_rating %}
+                            <div class="h4 mb-1">{{ rating|floatformat:1 }}</div>
+                            <div class="stars">
+                                {% for i in "12345" %}
+                                {% if forloop.counter <= rating %}
+                                <i class="fas fa-star text-warning"></i>
+                                {% else %}
+                                <i class="far fa-star text-warning"></i>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                            {% endwith %}
+                        </div>
+                        <div class="vr"></div>
+                        <div>
+                            <a href="{% url 'product_reviews' product.id %}"
+                               class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-comment me-1"></i>
+                                {{ product.reviews.count }} отзывов
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Описание -->
+                <div class="product-description mb-4">
+                    <h5 class="mb-3">Описание</h5>
+                    <p class="text-muted">{{ product.description|linebreaks }}</p>
+                </div>
+
+                <!-- Детали товара -->
+                <div class="product-details mb-4">
+                    <h5 class="mb-3">Детали</h5>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="detail-item mb-2">
+                                <span class="text-muted me-2">Категория:</span>
+                                <span class="fw-medium">{{ product.category.name }}</span>
+                            </div>
+                            <div class="detail-item mb-2">
+                                <span class="text-muted me-2">Добавлен:</span>
+                                <span class="fw-medium">{{ product.created_at|date:"d.m.Y" }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="detail-item mb-2">
+                                <span class="text-muted me-2">Обновлен:</span>
+                                <span class="fw-medium">{{ product.updated_at|date:"d.m.Y" }}</span>
+                            </div>
+                            <div class="detail-item mb-2">
+                                <span class="text-muted me-2">Состояние:</span>
+                                <span class="fw-medium">Отличное</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Продавец -->
+                <div class="seller-info mb-4">
+                    <h5 class="mb-3">Продавец</h5>
+                    <div class="d-flex align-items-center gap-3 p-3 bg-light rounded-3">
+                        <div class="seller-avatar">
+                            <img src="{% static 'images/default-avatar.jpg' %}"
+                                 class="rounded-circle"
+                                 width="50"
+                                 alt="{{ product.user.username }}">
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="fw-medium">{{ product.user.username }}</div>
+                            <div class="small text-muted">
+                                На сайте с {{ product.user.date_joined|date:"d.m.Y" }}
+                            </div>
+                        </div>
+                        <div>
+                            <a href="#" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-user me-1"></i> Профиль
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Кнопки действий -->
+                <div class="product-actions">
+                    <div class="d-grid gap-2 d-md-flex">
+                        {% if user.is_authenticated and user != product.user %}
+                        <button class="btn btn-primary flex-fill"
+                                data-bs-toggle="modal"
+                                data-bs-target="#exchangeModal">
+                            <i class="fas fa-exchange-alt me-2"></i> Предложить обмен
+                        </button>
+                        <a href="{% url 'product_reviews' product.id %}"
+                           class="btn btn-outline-primary">
+                            <i class="fas fa-comment me-2"></i> Написать отзыв
+                        </a>
+                        {% elif not user.is_authenticated %}
+                        <a href="{% url 'login' %}" class="btn btn-primary flex-fill">
+                            <i class="fas fa-sign-in-alt me-2"></i> Войдите, чтобы предложить обмен
+                        </a>
+                        {% else %}
+                        <button class="btn btn-outline-secondary flex-fill" disabled>
+                            Это ваш товар
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Связанные товары -->
+<div class="mt-5">
+    <h3 class="mb-4">Похожие товары</h3>
+    <div class="row g-3">
+        <!-- Здесь можно добавить похожие товары из той же категории -->
+        <div class="col-12 text-center py-4">
+            <p class="text-muted">Похожих товаров пока нет</p>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно предложения обмена
+<div class="modal fade" id="exchangeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Предложить обмен</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form method="post" action="{% url 'propose_exchange' product.id %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Выберите свой товар для обмена:</label>
+                        <select class="form-select" name="my_product" required>
+                            <option value="">Выберите товар...</option>
+                            {% comment %}
+                            {% for my_product in user_products %}
+                            <option value="{{ my_product.id }}">{{ my_product.name }}</option>
+                            {% endfor %}
+                            {% endcomment %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Сообщение продавцу:</label>
+                        <textarea class="form-control" name="message" rows="3"
+                                  placeholder="Напишите сообщение к предложению обмена..."></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-primary">Отправить предложение</button>
+            </div>
+        </div>
+    </div>
+</div>-->
+
+{% block extra_js %}
+<script>
+// Переключение изображений товара
+document.addEventListener('DOMContentLoaded', function() {
+    const mainImage = document.getElementById('mainProductImage');
+    const thumbnails = document.querySelectorAll('.thumbnail');
+
+    thumbnails.forEach(thumbnail => {
+        thumbnail.addEventListener('click', function() {
+            // Удаляем активный класс у всех миниатюр
+            thumbnails.forEach(t => t.classList.remove('active'));
+            // Добавляем активный класс текущей миниатюре
+            this.classList.add('active');
+            // Меняем основное изображение
+            mainImage.src = this.dataset.image;
+        });
+    });
+});
+</script>
+{% endblock %}
+{% endblock %}

@@ -1,0 +1,430 @@
+{% extends 'game/base.html' %}
+
+{% block title %}Отзывы о {{ product.name }} - GoodsExchange{% endblock %}
+
+{% block content %}
+<!-- Навигация -->
+<nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}">Главная</a></li>
+        <li class="breadcrumb-item">
+            <a href="{% url 'product_detail' product.id %}">{{ product.name|truncatechars:20 }}</a>
+        </li>
+        <li class="breadcrumb-item active">Отзывы</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <!-- Основной контент -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <!-- Информация о товаре -->
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <div class="product-thumb">
+                        {% if product.image %}
+                        <img src="{{ product.image.url }}"
+                             class="rounded-3"
+                             width="80"
+                             height="80"
+                             style="object-fit: cover;"
+                             alt="{{ product.name }}">
+                        {% else %}
+                        <img src="{% static 'images/default-product.jpg' %}"
+                             class="rounded-3"
+                             width="80"
+                             height="80"
+                             style="object-fit: cover;"
+                             alt="Нет изображения">
+                        {% endif %}
+                    </div>
+                    <div>
+                        <h2 class="h5 mb-1">{{ product.name }}</h2>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="product-rating">
+                                {% with rating=product.get_rating %}
+                                {% for i in "12345" %}
+                                {% if forloop.counter <= rating %}
+                                <i class="fas fa-star text-warning fa-sm"></i>
+                                {% else %}
+                                <i class="far fa-star text-warning fa-sm"></i>
+                                {% endif %}
+                                {% endfor %}
+                                <span class="ms-1 fw-medium">{{ rating|floatformat:1 }}</span>
+                                {% endwith %}
+                            </div>
+                            <span class="text-muted">•</span>
+                            <span class="text-muted">{{ reviews.count }} отзывов</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Кнопка возврата -->
+                <a href="{% url 'product_detail' product.id %}"
+                   class="btn btn-outline-primary btn-sm mb-4">
+                    <i class="fas fa-arrow-left me-1"></i> Вернуться к товару
+                </a>
+            </div>
+        </div>
+
+        <!-- Форма добавления отзыва -->
+        {% if user.is_authenticated and user != product.user %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Оставить отзыв</h5>
+                <form method="post" action="{% url 'add_review' product.id %}">
+                    {% csrf_token %}
+
+                    <!-- Рейтинг -->
+                    <div class="mb-3">
+                        <label class="form-label">Ваша оценка:</label>
+                        <div class="rating-input mb-2">
+                            {% for i in "54321" %}
+                            <input type="radio" id="star{{ i }}" name="rating" value="{{ i }}"
+                                   class="d-none" required>
+                            <label for="star{{ i }}" class="star-label">
+                                <i class="far fa-star fa-2x"></i>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Текст отзыва -->
+                    <div class="mb-3">
+                        <label class="form-label">Текст отзыва:</label>
+                        <textarea class="form-control" name="text" rows="4"
+                                  placeholder="Поделитесь вашим мнением о товаре..."
+                                  required></textarea>
+                        <div class="form-text">
+                            Опишите ваши впечатления от товара, его преимущества и недостатки.
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane me-1"></i> Опубликовать отзыв
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% elif not user.is_authenticated %}
+        <div class="alert alert-info mb-4">
+            <div class="d-flex align-items-center">
+                <i class="fas fa-info-circle fa-2x me-3"></i>
+                <div>
+                    <h5 class="alert-heading mb-1">Хотите оставить отзыв?</h5>
+                    <p class="mb-0">Для добавления отзыва необходимо
+                        <a href="{% url 'login' %}" class="alert-link">войти</a> или
+                        <a href="{% url 'register' %}" class="alert-link">зарегистрироваться</a>.
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Список отзывов -->
+        <div class="reviews-list">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="h5 mb-0">Отзывы ({{ reviews.count }})</h3>
+
+                <!-- Сортировка -->
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle"
+                            type="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-sort me-1"></i> Сортировка
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="?sort=newest">Сначала новые</a></li>
+                        <li><a class="dropdown-item" href="?sort=highest">Сначала с высокой оценкой</a></li>
+                        <li><a class="dropdown-item" href="?sort=lowest">Сначала с низкой оценкой</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            {% if reviews %}
+            {% for review in reviews %}
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <!-- Заголовок отзыва -->
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <!-- Аватар автора -->
+                            <div class="review-author-avatar">
+                                <img src="{% static 'images/default-avatar.jpg' %}"
+                                     class="rounded-circle"
+                                     width="40"
+                                     alt="{{ review.author.username }}">
+                            </div>
+                            <div>
+                                <div class="fw-medium">{{ review.author.username }}</div>
+                                <div class="text-muted small">
+                                    {{ review.created_at|date:"d.m.Y в H:i" }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Оценка -->
+                        <div class="rating-display">
+                            <div class="stars">
+                                {% for i in "12345" %}
+                                {% if forloop.counter <= review.rating %}
+                                <i class="fas fa-star text-warning"></i>
+                                {% else %}
+                                <i class="far fa-star text-warning"></i>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Текст отзыва -->
+                    <div class="review-text mb-3">
+                        <p class="mb-0">{{ review.text|linebreaks }}</p>
+                    </div>
+
+                    <!-- Действия -->
+                    <div class="review-actions d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-secondary">
+                            <i class="far fa-thumbs-up"></i> Полезно
+                            <span class="badge bg-secondary ms-1">3</span>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary">
+                            <i class="far fa-thumbs-down"></i> Не полезно
+                        </button>
+                        {% if user == review.author %}
+                        <button class="btn btn-sm btn-outline-warning ms-auto">
+                            <i class="fas fa-edit"></i> Редактировать
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <!-- Пагинация -->
+            {% if reviews.has_other_pages %}
+            <nav aria-label="Навигация по отзывам" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if reviews.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ reviews.previous_page_number }}">
+                            <i class="fas fa-chevron-left"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+
+                    {% for i in reviews.paginator.page_range %}
+                    {% if reviews.number == i %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ i }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ i }}">{{ i }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+
+                    {% if reviews.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ reviews.next_page_number }}">
+                            <i class="fas fa-chevron-right"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+
+            {% else %}
+            <!-- Если отзывов нет -->
+            <div class="card shadow-sm">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-comment-slash fa-3x text-muted mb-3"></i>
+                    <h5 class="mb-2">Отзывов пока нет</h5>
+                    <p class="text-muted mb-0">
+                        Будьте первым, кто оставит отзыв об этом товаре!
+                    </p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Боковая панель -->
+    <div class="col-lg-4">
+        <!-- Статистика отзывов -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Статистика оценок</h5>
+
+                <!-- Средний рейтинг -->
+                <div class="text-center mb-4">
+                    <div class="display-4 fw-bold text-primary mb-1">
+                        {{ product.get_rating|floatformat:1 }}
+                    </div>
+                    <div class="stars mb-2">
+                        {% with rating=product.get_rating %}
+                        {% for i in "12345" %}
+                        {% if forloop.counter <= rating %}
+                        <i class="fas fa-star text-warning fa-lg"></i>
+                        {% else %}
+                        <i class="far fa-star text-warning fa-lg"></i>
+                        {% endif %}
+                        {% endfor %}
+                        {% endwith %}
+                    </div>
+                    <div class="text-muted small">
+                        на основе {{ reviews.count }} отзывов
+                    </div>
+                </div>
+
+                <!-- Распределение оценок -->
+                <div class="rating-distribution">
+                    {% for i in "54321" %}
+                    <div class="rating-item d-flex align-items-center mb-2">
+                        <div class="rating-label me-2">{{ i }} звезд</div>
+                        <div class="progress flex-grow-1" style="height: 8px;">
+                            {% with count=product.reviews.filter.rating|get_item:i %}
+                            <div class="progress-bar bg-warning"
+                                 style="width: {% widthratio count reviews.count 100 %}%">
+                            </div>
+                            {% endwith %}
+                        </div>
+                        <div class="rating-count ms-2" style="min-width: 30px; text-align: right;">
+                            {% with count=product.reviews.filter.rating|get_item:i %}
+                            {{ count }}
+                            {% endwith %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Полезные советы -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title mb-3">
+                    <i class="fas fa-lightbulb text-warning me-2"></i> Советы по отзывам
+                </h5>
+                <ul class="list-unstyled small">
+                    <li class="mb-2">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        Опишите реальный опыт использования
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        Укажите плюсы и минусы товара
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        Будьте вежливы и объективны
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        Отзывы помогают другим пользователям
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_css %}
+<style>
+/* Стили для ввода рейтинга */
+.rating-input {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+}
+
+.rating-input input:checked ~ label .fa-star,
+.rating-input label:hover .fa-star,
+.rating-input label:hover ~ label .fa-star {
+    content: '\f005';
+    font-weight: 900;
+}
+
+.star-label {
+    cursor: pointer;
+    color: #ddd;
+    margin-right: 5px;
+}
+
+.rating-input input:checked + label,
+.rating-input input:checked + label ~ label {
+    color: #ffc107;
+}
+
+.rating-input input:checked + label .fa-star::before,
+.rating-input label:hover .fa-star::before,
+.rating-input label:hover ~ label .fa-star::before {
+    content: '\f005';
+    font-weight: 900;
+}
+
+/* Распределение оценок */
+.rating-distribution .progress {
+    background-color: #e9ecef;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Динамическое обновление звезд рейтинга
+document.addEventListener('DOMContentLoaded', function() {
+    const starInputs = document.querySelectorAll('.rating-input input');
+    const starLabels = document.querySelectorAll('.rating-input label');
+
+    starLabels.forEach(label => {
+        label.addEventListener('mouseenter', function() {
+            const rating = this.htmlFor.replace('star', '');
+            highlightStars(rating);
+        });
+
+        label.addEventListener('mouseleave', function() {
+            const checkedInput = document.querySelector('.rating-input input:checked');
+            if (checkedInput) {
+                const rating = checkedInput.id.replace('star', '');
+                highlightStars(rating);
+            } else {
+                resetStars();
+            }
+        });
+    });
+
+    starInputs.forEach(input => {
+        input.addEventListener('change', function() {
+            const rating = this.id.replace('star', '');
+            highlightStars(rating);
+        });
+    });
+
+    function highlightStars(rating) {
+        starLabels.forEach(label => {
+            const starValue = label.htmlFor.replace('star', '');
+            const icon = label.querySelector('.fa-star');
+
+            if (starValue <= rating) {
+                icon.classList.remove('far');
+                icon.classList.add('fas');
+            } else {
+                icon.classList.remove('fas');
+                icon.classList.add('far');
+            }
+        });
+    }
+
+    function resetStars() {
+        starLabels.forEach(label => {
+            const icon = label.querySelector('.fa-star');
+            icon.classList.remove('fas');
+            icon.classList.add('far');
+        });
+    }
+});
+</script>
+{% endblock %}
+{% endblock %}

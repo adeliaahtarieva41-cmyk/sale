@@ -1,0 +1,228 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block title %}Главная - GoodsExchange{% endblock %}
+
+{% block content %}
+<!-- Герой секция -->
+<div class="hero-section bg-gradient-primary text-white rounded-3 p-5 mb-5">
+    <div class="row align-items-center">
+        <div class="col-md-8">
+            <h1 class="display-4 fw-bold">Обменивайся товарами с удовольствием!</h1>
+            <p class="lead">Найдите нужные вещи и предложите свои. Без денег, с удобством и безопасностью.</p>
+            <a href="{% url 'add_product' %}" class="btn btn-light btn-lg mt-3">
+                <i class="fas fa-plus-circle me-2"></i> Добавить товар
+            </a>
+        </div>
+        <div class="col-md-4">
+            <img src="{% static 'images/hero-exchange.svg' %}" alt="Обмен товарами" class="img-fluid">
+        </div>
+    </div>
+</div>
+
+<!-- Фильтры -->
+<div class="filters-section mb-4">
+    <div class="row g-3">
+        <div class="col-md-3">
+            <select class="form-select" id="categoryFilter">
+                <option value="">Все категории</option>
+                <option value="electronics">Электроника</option>
+                <option value="books">Книги</option>
+                <option value="clothes">Одежда</option>
+                <option value="other">Другое</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select" id="sortFilter">
+                <option value="newest">Сначала новые</option>
+                <option value="price_low">Цена: по возрастанию</option>
+                <option value="price_high">Цена: по убыванию</option>
+                <option value="popular">По популярности</option>
+            </select>
+        </div>
+        <div class="col-md-6">
+            <div class="input-group">
+                <input type="text" class="form-control" placeholder="Поиск товаров...">
+                <button class="btn btn-primary" type="button">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Сетка товаров -->
+<h2 class="mb-4">Последние добавленные товары</h2>
+
+<div class="row g-4">
+    {% for product in products %}
+    <div class="col-md-4 col-lg-3">
+        <div class="card product-card h-100">
+            <!-- Бейдж статуса -->
+            <div class="position-absolute top-0 start-0 m-2">
+                {% if product.status == 'available' %}
+                <span class="badge bg-success">Доступен</span>
+                {% elif product.status == 'reserved' %}
+                <span class="badge bg-warning">Зарезервирован</span>
+                {% else %}
+                <span class="badge bg-secondary">Обменян</span>
+                {% endif %}
+            </div>
+
+            <!-- Изображение товара -->
+            <div class="product-image-container">
+                {% if product.image %}
+                <img src="{{ product.image.url }}" class="card-img-top product-image"
+                     alt="{{ product.name }}">
+                {% else %}
+                <img src="{% static 'images/default-product.jpg' %}"
+                     class="card-img-top product-image" alt="Нет изображения">
+                {% endif %}
+
+                <!-- Кнопка быстрого просмотра -->
+                <div class="product-overlay">
+                    <a href="{% url 'product_detail' product.id %}"
+                       class="btn btn-sm btn-primary">
+                        <i class="fas fa-eye"></i>
+                    </a>
+                </div>
+            </div>
+
+            <div class="card-body">
+                <h5 class="card-title product-title">{{ product.name }}</h5>
+                <p class="card-text text-muted small mb-2">
+                    <i class="fas fa-hashtag me-1"></i> {{ product.article }}
+                </p>
+
+                <!-- Рейтинг -->
+                <div class="product-rating mb-2">
+                    {% with rating=product.get_rating %}
+                    {% for i in "12345" %}
+                    {% if forloop.counter <= rating %}
+                    <i class="fas fa-star text-warning"></i>
+                    {% else %}
+                    <i class="far fa-star text-warning"></i>
+                    {% endif %}
+                    {% endfor %}
+                    <small class="text-muted">({{ product.reviews.count }})</small>
+                    {% endwith %}
+                </div>
+
+                <!-- Цена -->
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <span class="h5 text-primary mb-0">
+                        {{ product.price }} ₽
+                    </span>
+                    <span class="text-muted small">
+                        <i class="fas fa-user me-1"></i>
+                        {{ product.user.username|truncatechars:10 }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="card-footer bg-transparent border-top-0">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'product_detail' product.id %}"
+                       class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-info-circle me-1"></i> Подробнее
+                    </a>
+                    <a href="{% url 'product_reviews' product.id %}"
+                       class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-comment me-1"></i> Отзывы
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info text-center py-5">
+            <i class="fas fa-box-open fa-3x mb-3 text-muted"></i>
+            <h4>Товаров пока нет</h4>
+            <p class="mb-0">Будьте первым, кто добавит товар для обмена!</p>
+            <a href="{% url 'add_product' %}" class="btn btn-primary mt-3">
+                Добавить товар
+            </a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Пагинация -->
+{% if products.has_other_pages %}
+<nav aria-label="Навигация по страницам" class="mt-5">
+    <ul class="pagination justify-content-center">
+        {% if products.has_previous %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ products.previous_page_number }}">
+                <i class="fas fa-chevron-left"></i>
+            </a>
+        </li>
+        {% endif %}
+
+        {% for i in products.paginator.page_range %}
+        {% if products.number == i %}
+        <li class="page-item active">
+            <span class="page-link">{{ i }}</span>
+        </li>
+        {% else %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ i }}">{{ i }}</a>
+        </li>
+        {% endif %}
+        {% endfor %}
+
+        {% if products.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ products.next_page_number }}">
+                <i class="fas fa-chevron-right"></i>
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+<!-- Преимущества -->
+<div class="row mt-5 g-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+                <div class="feature-icon mb-3">
+                    <i class="fas fa-shield-alt fa-3x text-primary"></i>
+                </div>
+                <h4 class="card-title">Безопасность</h4>
+                <p class="card-text text-muted">
+                    Все сделки защищены. Проверяйте отзывы о пользователях перед обменом.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+                <div class="feature-icon mb-3">
+                    <i class="fas fa-exchange-alt fa-3x text-primary"></i>
+                </div>
+                <h4 class="card-title">Простой обмен</h4>
+                <p class="card-text text-muted">
+                    Находите нужные товары и предлагайте свои. Договаривайтесь напрямую.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center p-4">
+                <div class="feature-icon mb-3">
+                    <i class="fas fa-comments fa-3x text-primary"></i>
+                </div>
+                <h4 class="card-title">Отзывы</h4>
+                <p class="card-text text-muted">
+                    Оставляйте отзывы после обмена. Помогайте другим пользователям.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
