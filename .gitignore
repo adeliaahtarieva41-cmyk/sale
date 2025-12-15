@@ -1,13 +1,17 @@
-# Виртуальное окружение
+# .gitignore
+
+# === ВИРТУАЛЬНОЕ ОКРУЖЕНИЕ ===
 venv/
 venv*/
+env/
+ENV/
+env.bak/
+venv.bak/
+.python-version
+.pypirc
+.pytest_cache/
 
-# Бэкапы базы данных
-*.sqlite3
-*.db
-*.sql
-
-# Файлы Python
+# === PYTHON ===
 __pycache__/
 *.py[cod]
 *$py.class
@@ -25,47 +29,94 @@ parts/
 sdist/
 var/
 wheels/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+pyproject.toml
 
-# IDE файлы
+# === IDE ===
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
+*.sublime-*
+*.vscode
+.code
+.history
 
-# Environment variables
+# === БАЗЫ ДАННЫХ ===
+*.sqlite3
+*.db
+*.sql
+*.dump
+*.backup
+*.bak
+*.dump.gz
+*.sql.gz
+*.db-journal
+*.db-shm
+*.db-wal
+
+# === ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ ===
 .env
+.env.*
+!.env.example
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+.env.staging.local
+.secrets
+.secret
+config.local.yaml
 
-# Django
+# === DJANGO ===
 *.log
 local_settings.py
 db.sqlite3
 media/
-
-# Статические файлы (если собираетесь их в другом месте)
 staticfiles/
+uploads/
+debug_toolbar_*.html
+debug.log
+celerybeat-schedule
+celerybeat.pid
 
-# Тестовые покрытия
+# === СТАТИЧЕСКИЕ ФАЙЛЫ ===
+static_collected/
+static_root/
+assets/
+webpack-stats.json
+node_modules/
+
+# === ТЕСТЫ И ПОКРЫТИЕ ===
 .coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
 htmlcov/
+.pytest_cache/
+test-reports/
+junit.xml
+report.html
 
-# pyenv
-.python-version
+# === ДОКУМЕНТАЦИЯ ===
+docs/_build/
+site/
+apidoc/
+api-docs/
 
-# pipenv
-Pipfile.lock
-
-# poetry
-poetry.lock
-
-# Операционные системы
+# === ОПЕРАЦИОННЫЕ СИСТЕМЫ ===
 .DS_Store
 .DS_Store?
 ._*
@@ -73,3 +124,44 @@ poetry.lock
 .Trashes
 ehthumbs.db
 Thumbs.db
+desktop.ini
+Icon?
+__MACOSX/
+
+# === WINDOWS ===
+# Папка thumbs
+Thumbs.db
+# Файл кэша ярлыков
+*.lnk
+
+# === LINUX ===
+*~
+
+# === ПРОЧЕЕ ===
+*.bak
+*.tmp
+*.temp
+*.pid
+*.state
+*.lck
+*.lock
+*.sock
+*.pid.lock
+*.cache
+*.cache.*
+.cache/
+temp/
+tmp/
+dump.rdb
+.redis
+session.sqlite3
+celerybeat-schedule.db
+*.orig
+*.rej
+*_flymake.py
+*_flymake.pyc
+.ropeproject
+.mr.developer.cfg
+.project
+.pydevproject
+.settings/

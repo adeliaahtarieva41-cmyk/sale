@@ -1,14 +1,21 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login, logout, authenticate
+from django.contrib.auth.models import User  # Добавьте этот импорт
 from django.contrib import messages
 from django.db.models import Q, Avg, Count
 from django.core.paginator import Paginator
 from django.http import JsonResponse
+from django.utils import timezone  # Добавьте этот импорт
 from .models import Product, Review, Category, Profile, Exchange
 from .forms import ProductForm, ReviewForm, UserRegistrationForm, UserProfileForm
+from django.views.decorators.cache import cache_page
+from django.views.decorators.vary import vary_on_cookie
+from django.core.cache import cache
 
 
+@cache_page(60 * 15)  # Кэширование на 15 минут
+@vary_on_cookie
 def home(request):
     # Получаем все доступные товары
     products = Product.objects.filter(status='available')
@@ -246,3 +253,195 @@ def custom_logout(request):
     logout(request)
     messages.success(request, 'Вы успешно вышли из системы!')
     return redirect('home')
+
+
+@login_required
+def initiate_exchange(request, product_id):
+    product = get_object_or_404(Product, id=product_id, status='available')
+    my_products = Product.objects.filter(
+        user=request.user,
+        status='available'
+    ).exclude(id=product_id)
+
+    if request.method == 'POST':
+        my_product_id = request.POST.get('my_product')
+        my_product = get_object_or_404(Product, id=my_product_id, user=request.user)
+
+        exchange = Exchange.objects.create(
+            product1=my_product,
+            product2=product,
+            status='pending'
+        )
+
+        # Отправка уведомления владельцу товара
+        messages.success(request, f'Предложение обмена отправлено владельцу {product.name}')
+        return redirect('my_exchanges')
+
+    context = {
+        'product': product,
+        'my_products': my_products,
+    }
+    return render(request, 'game/initiate_exchange.html', context)
+
+
+@login_required
+def my_exchanges(request):
+    exchanges = Exchange.objects.filter(
+        Q(product1__user=request.user) | Q(product2__user=request.user)
+    ).order_by('-created_at')
+
+    context = {
+        'exchanges': exchanges,
+    }
+    return render(request, 'game/my_exchanges.html', context)
+
+
+# API endpoint для получения статистики
+def api_stats(request):
+    if request.method == 'GET':
+        total_products = Product.objects.count()
+        total_users = User.objects.count()
+        total_exchanges = Exchange.objects.count()
+        avg_rating = Review.objects.aggregate(Avg('rating'))['rating__avg'] or 0
+
+        return JsonResponse({
+            'total_products': total_products,
+            'total_users': total_users,
+            'total_exchanges': total_exchanges,
+            'average_rating': round(avg_rating, 2),
+            'timestamp': timezone.now().isoformat(),
+        })
+
+
+# Поиск с автодополнением
+def autocomplete_search(request):
+    if 'term' in request.GET:
+        qs = Product.objects.filter(
+            Q(name__icontains=request.GET.get('term')) |
+            Q(article__icontains=request.GET.get('term'))
+        ).filter(status='available')[:10]
+
+        titles = list(qs.values_list('name', flat=True))
+        return JsonResponse(titles, safe=False)
+
+    return JsonResponse([], safe=False)
+
+
+# Функция для управления обменом
+@login_required
+def manage_exchange(request, exchange_id, action):
+    exchange = get_object_or_404(Exchange, id=exchange_id)
+
+    # Проверяем, что пользователь является владельцем одного из товаров
+    if exchange.product1.user != request.user and exchange.product2.user != request.user:
+        messages.error(request, 'У вас нет прав для управления этим обменом.')
+        return redirect('my_exchanges')
+
+    if action == 'accept':
+        # Проверяем, что товары все еще доступны
+        if exchange.product1.status == 'available' and exchange.product2.status == 'available':
+            exchange.status = 'approved'
+            exchange.save()
+
+            # Меняем статус товаров
+            exchange.product1.status = 'reserved'
+            exchange.product2.status = 'reserved'
+            exchange.product1.save()
+            exchange.product2.save()
+
+            messages.success(request, 'Обмен подтвержден! Товары зарезервированы.')
+        else:
+            messages.error(request, 'Один из товаров больше не доступен для обмена.')
+
+    elif action == 'complete':
+        if exchange.status == 'approved':
+            exchange.status = 'completed'
+            exchange.completed_at = timezone.now()
+            exchange.save()
+
+            # Меняем владельцев товаров
+            product1_user = exchange.product1.user
+            product2_user = exchange.product2.user
+
+            exchange.product1.user = product2_user
+            exchange.product2.user = product1_user
+            exchange.product1.status = 'exchanged'
+            exchange.product2.status = 'exchanged'
+            exchange.product1.save()
+            exchange.product2.save()
+
+            messages.success(request, 'Обмен успешно завершен!')
+
+    elif action == 'reject':
+        exchange.status = 'cancelled'
+        exchange.save()
+
+        # Возвращаем товарам статус доступности, если они были зарезервированы
+        if exchange.product1.status == 'reserved':
+            exchange.product1.status = 'available'
+            exchange.product1.save()
+        if exchange.product2.status == 'reserved':
+            exchange.product2.status = 'available'
+            exchange.product2.save()
+
+        messages.info(request, 'Обмен отменен.')
+
+    return redirect('my_exchanges')
+
+
+# Функция для получения товаров пользователя в формате JSON
+@login_required
+def get_user_products_json(request):
+    products = Product.objects.filter(user=request.user, status='available')
+    data = [
+        {
+            'id': product.id,
+            'name': product.name,
+            'price': str(product.price),
+            'category': product.category.name if product.category else 'Без категории',
+            'image_url': product.image.url if product.image else ''
+        }
+        for product in products
+    ]
+    return JsonResponse(data, safe=False)
+
+
+# Функция для добавления товара в избранное
+@login_required
+def toggle_favorite(request, product_id):
+    product = get_object_or_404(Product, id=product_id)
+
+    # Использовать модель Favorite вместо Profile
+    favorite, created = Favorite.objects.get_or_create(
+        user=request.user,
+        product=product
+    )
+
+    if not created:
+        # Если уже существует - удаляем (снимаем лайк)
+        favorite.delete()
+        is_favorite = False
+        message = 'Товар удален из избранного'
+    else:
+        is_favorite = True
+        message = 'Товар добавлен в избранное'
+
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({
+            'is_favorite': is_favorite,
+            'message': message
+        })
+
+    messages.info(request, message)
+    return redirect('product_detail', product_id=product_id)
+
+
+@login_required
+def favorites(request):
+    # Получаем избранные товары через модель Favorite
+    favorites = Favorite.objects.filter(user=request.user).select_related('product')
+
+    context = {
+        'favorites': favorites
+    }
+    return render(request, 'game/favorites.html', context)
